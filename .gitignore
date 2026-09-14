@@ -1,0 +1,22 @@
+# Real local config — has your actual password. See config.example.py.
+config.py
+
+# Local data — personal, and shouldn't be in version control.
+tracker.db
+tracker.db-journal
+
+# Generated certs / keys — machine-specific, and some are private keys.
+certs/
+*.crt
+*.key
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# Misc local artifacts
+server.log
+cookies.txt
+*.log

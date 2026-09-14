@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Activity Tracker</title>
+<link rel="manifest" href="/static/manifest.json">
+<meta name="theme-color" content="#08060e">
+<link rel="apple-touch-icon" href="/static/icons/icon-192.png?v=2">
+<link rel="icon" href="/static/icons/icon-192.png?v=2">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<script>
+  // Applied before first paint so there's no flash of the wrong theme.
+  try {
+    const saved = localStorage.getItem("theme");
+    const theme = saved || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    document.documentElement.setAttribute("data-theme", theme);
+    document.querySelector('meta[name="theme-color"]').content =
+      { light: "#f8f9fa", dark: "#131417", oled: "#000000" }[theme] || "#131417";
+  } catch (e) {}
+</script>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>⏱ Activity Tracker</h1>
+    <div class="topbar-actions">
+      <button class="device-mode-btn" id="deviceModeBtn" type="button" title="This device talks to the server live, or keeps its own offline copy — click to change">
+        <span id="deviceModeText">Live</span>
+      </button>
+      <div class="theme-switch" id="themeSwitch" role="radiogroup" aria-label="Color theme">
+        <button type="button" class="theme-option" data-theme-value="light" title="Light" aria-label="Light theme">☀️</button>
+        <button type="button" class="theme-option" data-theme-value="dark" title="Dark" aria-label="Dark theme">🌙</button>
+        <button type="button" class="theme-option" data-theme-value="oled" title="OLED" aria-label="OLED theme">⬛</button>
+      </div>
+      <a href="/logout" class="logout-link">Log out</a>
+    </div>
+  </header>
+
+  <div id="syncBar" class="sync-bar" hidden>
+    <span id="syncStatus" class="sync-status">Local data</span>
+    <div class="sync-bar-actions">
+      <button id="syncSettingsBtn" class="sync-gear" type="button" title="Laptop sync address">⚙</button>
+      <button id="syncNowBtn" type="button">Sync now</button>
+    </div>
+  </div>
+
+  <nav class="tabs">
+    <button class="tab active" data-view="today">Today</button>
+    <button class="tab" data-view="history">History</button>
+    <button class="tab" data-view="report">Report</button>
+    <button class="tab" data-view="activities">Activities</button>
+  </nav>
+
+  <main>
+    <section id="view-today" class="view active">
+      <div id="todayHero"></div>
+      <p class="list-heading" id="todayListHeading">Activities</p>
+      <div id="todayList" class="activity-list"></div>
+      <p class="hint">Shortcuts: press <kbd>1</kbd>–<kbd>9</kbd> to start an activity, <kbd>0</kbd> to stop.</p>
+    </section>
+
+    <section id="view-history" class="view">
+      <div class="range-chips" id="histRangeChips" data-target="hist">
+        <button type="button" class="range-chip" data-range="7">7 days</button>
+        <button type="button" class="range-chip" data-range="14">14 days</button>
+        <button type="button" class="range-chip" data-range="30">30 days</button>
+        <button type="button" class="range-chip" data-range="month">This month</button>
+      </div>
+      <div class="range-picker">
+        <label>From <input type="date" id="histStart"></label>
+        <label>To <input type="date" id="histEnd"></label>
+        <button id="histLoad">Load</button>
+      </div>
+      <div id="histSummary" class="summary-row"></div>
+      <div id="histLegend" class="legend"></div>
+      <div id="histChart" class="chart"></div>
+      <div class="table-wrap">
+        <table id="histTable"></table>
+      </div>
+      <p class="hint">Tap a cell to edit that day's sessions.</p>
+      <button id="addSessionBtn" type="button" class="add-session-btn">+ Add session</button>
+    </section>
+
+    <section id="view-report" class="view">
+      <div class="range-chips" id="repRangeChips" data-target="rep">
+        <button type="button" class="range-chip" data-range="7">7 days</button>
+        <button type="button" class="range-chip" data-range="14">14 days</button>
+        <button type="button" class="range-chip" data-range="30">30 days</button>
+        <button type="button" class="range-chip" data-range="month">This month</button>
+      </div>
+      <div class="range-picker">
+        <label>From <input type="date" id="repStart"></label>
+        <label>To <input type="date" id="repEnd"></label>
+        <button id="repLoad">Generate</button>
+      </div>
+      <div id="reportBody"></div>
+
+      <p class="list-heading" id="todayTimelineHeading">Today's timeline</p>
+      <div id="todayTimeline" class="timeline-list"></div>
+    </section>
+
+    <section id="view-activities" class="view">
+      <form id="addActivityForm" class="add-activity">
+        <div class="add-activity-row">
+          <input type="text" id="newActivityName" placeholder="New activity name" required maxlength="60">
+          <input type="color" id="newActivityColor" value="#4f8ff7" title="Color">
+        </div>
+        <div class="category-picker" id="newActivityCategoryPicker"></div>
+        <button type="submit">Add</button>
+      </form>
+      <div id="activityManageList" class="manage-list"></div>
+    </section>
+  </main>
+
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+  <div id="modalOverlay" class="modal-overlay" hidden>
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-header">
+        <h3 id="modalTitle"></h3>
+        <button id="modalClose" class="modal-close" type="button" aria-label="Close">✕</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script src="/static/theme-switch.js"></script>
+  <script src="/static/localdb.js"></script>
+  <script src="/static/sync.js"></script>
+  <script src="/static/app.js"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", async () => {
+        // One-time cleanup: an earlier version registered the worker from
+        // /static/service-worker.js, which scopes it to /static/* only and
+        // can never control "/" — the exact bug that broke fully-offline
+        // loads. Drop that stale registration before installing the
+        // root-scoped one below.
+        try {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          for (const reg of regs) {
+            if (reg.scope.endsWith("/static/")) await reg.unregister();
+          }
+        } catch (e) {}
+        // Was `.catch(() => {})` — a registration failure was completely
+        // silent, which is exactly how "no entry at all in
+        // chrome://serviceworker-internals/" went undiagnosed for as long
+        // as it did. Surface it loudly instead: alert() because it's the
+        // one thing guaranteed visible on a phone with no dev tools
+        // attached.
+        navigator.serviceWorker.register("/service-worker.js").catch((err) => {
+          console.error("Service worker registration failed:", err);
+          alert("Service worker registration failed: " + (err && err.message ? err.message : err));
+        });
+      });
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Activity Tracker — Log in</title>
+<link rel="manifest" href="/static/manifest.json">
+<meta name="theme-color" content="#08060e">
+<link rel="apple-touch-icon" href="/static/icons/icon-192.png?v=2">
+<link rel="icon" href="/static/icons/icon-192.png?v=2">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<script>
+  try {
+    const saved = localStorage.getItem("theme");
+    const theme = saved || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    document.documentElement.setAttribute("data-theme", theme);
+    document.querySelector('meta[name="theme-color"]').content =
+      { light: "#f8f9fa", dark: "#131417", oled: "#000000" }[theme] || "#131417";
+  } catch (e) {}
+</script>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="login-body">
+  <div class="theme-switch login-theme-switch" id="themeSwitch" role="radiogroup" aria-label="Color theme">
+    <button type="button" class="theme-option" data-theme-value="light" title="Light" aria-label="Light theme">☀️</button>
+    <button type="button" class="theme-option" data-theme-value="dark" title="Dark" aria-label="Dark theme">🌙</button>
+    <button type="button" class="theme-option" data-theme-value="oled" title="OLED" aria-label="OLED theme">⬛</button>
+  </div>
+  <form class="login-card" method="post" action="/login">
+    <h1>⏱ Activity Tracker</h1>
+    <p class="muted">Enter the shared password to continue.</p>
+    <input type="password" name="password" placeholder="Password" autofocus required>
+    <button type="submit">Log in</button>
+    <p id="loginError" class="error-text" hidden>Wrong password. Try again.</p>
+  </form>
+  <script>
+    if (new URLSearchParams(location.search).get("error")) {
+      document.getElementById("loginError").hidden = false;
+    }
+  </script>
+  <script src="/static/theme-switch.js"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", async () => {
+        // See index.html for why this must move off the /static/-scoped
+        // registration: that scope can never cover "/" navigations.
+        try {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          for (const reg of regs) {
+            if (reg.scope.endsWith("/static/")) await reg.unregister();
+          }
+        } catch (e) {}
+        // See index.html for why this can't stay a silent .catch(() => {}).
+        navigator.serviceWorker.register("/service-worker.js").catch((err) => {
+          console.error("Service worker registration failed:", err);
+          alert("Service worker registration failed: " + (err && err.message ? err.message : err));
+        });
+      });
+    }
+  </script>
+</body>
+</html>
